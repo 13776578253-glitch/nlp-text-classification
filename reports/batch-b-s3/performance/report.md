@@ -1,6 +1,8 @@
 # Batch B S3 · Windows 与 WSL2 性能预检
 
-**推荐 WSL2 Ubuntu 22.04 + CUDA 12.8 + FLA 0.5.1 + causal-conv1d 1.7.0。** 在同一块 RTX 4070 Ti SUPER 上，匹配更新窗口实测 **1.159 样本/秒**，为 Windows PyTorch 回退的 **1.60 倍**。WSL2 通过实际 CUDA 前向、反向、参数更新、发布存档和独立进程恢复。按实测吞吐估算，三种子满 5 轮约需 **155.4 小时纯训练**，另约 **4.7 小时验证**。正式训练等待审阅。
+> **口径更新说明（S4 优化后已替代本页早期估算）**：本页记录的是 S3 阶段在**未优化基线配置**（`micro_batch=1, accum=16`、32 层全开 Gradient Checkpointing、`eval_batch=1`）下的短窗探测与线性外推（110.47 s / 176.47 s，外推 `155.4 h` / `248.2 h`）。后续 [S4 性能专项调查](../../batch-b-s4/performance/report.md) 查明该配置存在严重的 CPU 微内核发射空隙（~72%），并切换为优胜方案 **`A_winner_foreach_evalfast`**（`micro_batch=16, accum=1`、`partial_16` GC、`AdamW(foreach=True)`、`eval_batch=32 sorted`），将训练吞吐提升 **`18.889×`**（至 **`21.8852 samples/s`**）、验证提速 **`28.7×`**（至 **`130.9508 samples/s`**），使 3 种子 × 5 轮预算从 `160.13 h` 降至 **`8.430 h`**。实际 [S4 正式训练](../../batch-b-s4/formal/report-s4.md) 按该优胜方案执行，三个种子分别在 4 / 4 / 3 轮早停（共 11 个 Epoch）。
+
+**推荐 WSL2 Ubuntu 22.04 + CUDA 12.8 + FLA 0.5.1 + causal-conv1d 1.7.0。** 在同一块 RTX 4070 Ti SUPER 上，匹配更新窗口实测 **1.159 样本/秒**，为 Windows PyTorch 回退的 **1.60 倍**。WSL2 通过实际 CUDA 前向、反向、参数更新、发布存档和独立进程恢复。按 S3 未优化基线吞吐线性估算，三种子满 5 轮约需 **155.4 小时纯训练**，另约 **4.7 小时验证**（该早期估算已被 S4 `A_winner_foreach_evalfast` 方案替代）。
 
 [对照数据](comparison.json) · [验收与证据指纹](acceptance.json) · [建议训练配置](recommended-training.json) · [工程入口](../../../docs/runbooks/batch-b-s3-preflight.md)
 
@@ -13,7 +15,7 @@
 | 8 次匹配更新总耗时 | 176.47 s | 110.47 s |
 | 平均 / 中位单步时间 | 22.06 / 22.29 s | 13.81 / 13.74 s |
 | 样本吞吐 | 0.725 样本/s | 1.159 样本/s |
-| 三种子 × 五轮训练估算 | 248.2 h | 155.4 h |
+| 三种子 × 五轮训练估算（S3 未优化基线，已被 S4 替代） | 248.2 h | 155.4 h |
 | 训练峰值显存，PyTorch allocated / reserved | 5.42 / 6.15 GiB | 5.42 / 6.17 GiB |
 | 第 6–7 次更新 GPU 平均利用率 | 36.9%（42 次采样） | 36.1%（25 次采样） |
 | 第 6–7 次更新设备显存峰值，含桌面占用 | 10,243 MiB | 11,391 MiB |
