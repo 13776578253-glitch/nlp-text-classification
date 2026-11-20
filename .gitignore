@@ -28,3 +28,6 @@ apps/web/dist/
 .commandcode
 /.scratch/
 /.worktree/
+
+# LaTeX course report: local writing workspace, stays out of the repository.
+/report/
