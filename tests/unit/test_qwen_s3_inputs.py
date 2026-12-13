@@ -21,6 +21,9 @@ def partition(texts):
 
 
 class Data:
+    train: list
+    validation: list
+
     def __init__(self):
         self.settings = {"training_manifest_sha256": "fingerprint"}
         self.manifest = {"label_names": [str(index) for index in range(28)]}
